@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WishVerse 2027</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { min-height:100vh; padding:20px; display:flex; justify-content:center; align-items:flex-start;
+    font-family:Arial,sans-serif; color:#fff; text-align:center;
+    background:radial-gradient(circle at top,#25345e,#090d20 65%) fixed #090d20; }
+  canvas#sky { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; }
+  main { width:100%; max-width:540px; margin:auto; padding:32px 22px; border:1px solid #d6b66b55;
+    border-radius:24px; background:#ffffff0c; }
+  .year { font:900 clamp(72px,22vw,128px)/1 Georgia,serif; color:#f8d77c; text-shadow:0 0 30px #e5b94c88; margin-bottom:8px; }
+  h1 { font-size:27px; overflow-wrap:anywhere; }
+  h2 { font-size:19px; margin-bottom:10px; }
+  p { color:#d6d9e8; line-height:1.6; margin:10px 0; }
+  section { margin-top:26px; padding-top:22px; border-top:1px solid #d6b66b33; }
+  button, input, textarea { font:inherit; font-size:15px; border-radius:30px; border:1px solid #f8d77c; }
+  button { padding:12px 20px; margin:6px 4px; cursor:pointer; font-weight:bold; background:transparent; color:#f8d77c; }
+  button.primary { background:#f8d77c; color:#14182b; }
+  input, textarea { display:block; width:100%; padding:11px 16px; margin:8px 0; background:#090d20; color:#fff; }
+  textarea { border-radius:16px; resize:vertical; }
+  :focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  progress { width:100%; height:10px; accent-color:#f8d77c; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <div class="year">2027</div>
+  <h1 id="heading">Happy New Year!</h1>
+  <p id="from">Tap anywhere to launch a firework.</p>
+  <button class="primary" id="open">Open your surprise 🎁</button>
+
+  <div id="surprise" hidden>
+    <section>
+      <h2>🚀 Your 2027 update</h2>
+      <p>May your happiness never crash,<br>your success always compile,<br>your problems get resolved,<br>and your dreams finally deploy!</p>
+      <p><strong id="fortune"></strong></p>
+      <button id="save">Download greeting card</button>
+    </section>
+  </div>
+
+  <section>
+    <h2>Time capsule</h2>
+    <p>Write a goal for 2027. It stays locked on this device until 31 December.</p>
+    <textarea id="goal" rows="3" maxlength="300" aria-label="Your goal for 2027"></textarea>
+    <button id="seal">Seal my goal</button>
+    <p id="capsule" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Send this to a friend</h2>
+    <input id="to" maxlength="30" placeholder="Friend's name" aria-label="Friend's name">
+    <input id="sender" maxlength="30" placeholder="Your name" aria-label="Your name">
+    <button class="primary" id="share">Share on WhatsApp</button>
+    <button id="copy">Copy link</button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section>
+    <progress id="bar" max="100" value="0" aria-label="Share of 2027 gone"></progress>
+    <p id="left"></p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const clean = v => (v || "").trim().slice(0, 30);
+const to = clean(params.get("to")), from = clean(params.get("from"));
+if (to) $("heading").textContent = `Happy New Year, ${to}! 🎉`;
+if (from) { $("from").textContent = `${from} made this for you. Tap for fireworks.`; $("sender").placeholder = "Your name (send one back)"; }
+
+/* Same name always gets the same fortune */
+const fortunes = [
+  "Your fortune: a brave yes opens a big door.",
+  "Your fortune: a small daily habit pays off hugely.",
+  "Your fortune: an old friend brings good news.",
+  "Your fortune: you finish the thing you keep postponing.",
+  "Your fortune: a new skill becomes your superpower.",
+  "Your fortune: a trip you will talk about for years."
+];
+const seed = [...to.toLowerCase()].reduce((a, c) => a + c.codePointAt(0), 0);
+$("fortune").textContent = fortunes[to ? seed % fortunes.length : Math.floor(Math.random() * fortunes.length)];
+
+/* Fireworks */
+const canvas = $("sky"), ctx = canvas.getContext("2d");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let bits = [], running = false;
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+function burst(x, y) {
+  if (calm || bits.length > 400) return;
+  const hue = Math.random() * 360;
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.random() * 4 + 1;
+    bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, hue });
+  }
+  if (!running) { running = true; requestAnimationFrame(draw); }
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  bits = bits.filter(b => b.life > 0);
+  for (const b of bits) {
+    b.x += b.vx; b.y += b.vy; b.vy += 0.04; b.life -= 0.014;
+    ctx.globalAlpha = Math.max(b.life, 0);
+    ctx.fillStyle = `hsl(${b.hue} 90% 70%)`;
+    ctx.fillRect(b.x, b.y, 3, 3);
+  }
+  running = bits.length > 0;
+  if (running) requestAnimationFrame(draw);
+}
+addEventListener("pointerdown", e => {
+  if (!e.target.closest("button, input, textarea")) burst(e.clientX, e.clientY);
+});
+
+$("open").onclick = () => {
+  $("surprise").hidden = false;
+  $("open").hidden = true;
+  [0.2, 0.5, 0.8].forEach((p, i) => setTimeout(() => burst(innerWidth * p, innerHeight * 0.3), i * 300));
+};
+
+/* Downloadable card */
+$("save").onclick = () => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1080;
+  const g = c.getContext("2d");
+  g.fillStyle = "#101838"; g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = "#fff";
+  for (let i = 0; i < 120; i++) g.fillRect(Math.random() * 1080, Math.random() * 1080, 3, 3);
+  g.textAlign = "center";
+  g.fillStyle = "#f8d77c"; g.font = "bold 320px Georgia"; g.fillText("2027", 540, 560);
+  g.fillStyle = "#fff"; g.font = "bold 60px Arial";
+  g.fillText("Happy New Year" + (to ? `, ${to}` : "") + "!", 540, 720, 980);
+  if (from) { g.font = "40px Arial"; g.fillText(`With love from ${from}`, 540, 820, 980); }
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = "new-year-2027.png";
+  a.click();
+};
+
+/* Time capsule */
+const KEY = "wishverse-goal-2027";
+const unlock = new Date(2027, 11, 31);
+function showCapsule() {
+  let goal = null;
+  try { goal = localStorage.getItem(KEY); } catch {}
+  if (!goal) return;
+  $("goal").hidden = $("seal").hidden = true;
+  $("capsule").textContent = new Date() >= unlock
+    ? `In January you wished: “${goal}”`
+    : "🔒 Sealed. Come back on 31 December 2027 in this browser.";
+}
+$("seal").onclick = () => {
+  const goal = $("goal").value.trim();
+  if (!goal) { $("capsule").textContent = "Write your goal first."; return; }
+  try { localStorage.setItem(KEY, goal); showCapsule(); }
+  catch { $("capsule").textContent = "This browser blocked saving, so the goal was not sealed."; }
+};
+showCapsule();
+
+/* Personalised sharing */
+function link() {
+  const url = new URL(location.href);
+  url.search = ""; url.hash = "";
+  for (const [key, id] of [["to", "to"], ["from", "sender"]]) {
+    const v = clean($(id).value);
+    if (v) url.searchParams.set(key, v);
+  }
+  return url.href;
+}
+function hosted() {
+  if (location.protocol.startsWith("http")) return true;
+  $("status").textContent = "Put this page online first. A link to a file on your device won’t open for friends.";
+  return false;
+}
+$("share").onclick = () => {
+  if (hosted()) window.open("https://wa.me/?text=" + encodeURIComponent("I made a New Year surprise for you! 🎁\n" + link()), "_blank", "noopener");
+};
+$("copy").onclick = async () => {
+  if (!hosted()) return;
+  try { await navigator.clipboard.writeText(link()); $("status").textContent = "Link copied."; }
+  catch { $("status").textContent = link(); }
+};
+
+/* How much of 2027 is left */
+const start = new Date(2027, 0, 1), end = new Date(2028, 0, 1);
+const now = new Date();
+$("bar").value = Math.min(100, Math.max(0, (now - start) / (end - start) * 100));
+const days = Math.min(365, Math.max(0, Math.ceil((end - now) / 864e5)));
+$("left").textContent = `${days} days of 2027 still yours.`;
+</script>
+</body>
+</html>
